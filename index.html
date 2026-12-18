@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Обнуление — монтаж</title>
+<meta name="claude:search" content="Простая монтажная программа в браузере для раскадровки всего фильма «Обнуление», разложенного по 15 битам «Спасите котика»: монитор с кадрами, таймлайн с дорожками кадров, реплик, закадрового текста и музыки. Клипы можно перетаскивать, менять длительность, править реплики и закадр, проигрывать с озвучкой. Похоже на упрощённый Premiere или аниматик-редактор.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=PT+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e1012;--pan:#16191c;--pan2:#1d2125;--ln:#2a2f35;--ink:#e6e9ec;--mut:#8b939b;--acc:#8fd3e6;--img:#4b5a66;--dlg:#a88a5e;--vo:#7c6f9e;--mus:#9e5f6e}
+:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--pan2);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--mut)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.on{background:var(--acc);color:#0e1012;border-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em}
+header span{color:var(--mut);font-size:13px}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;border-bottom:1px solid var(--ln)}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.mon{background:#000;position:relative;aspect-ratio:16/9;overflow:hidden}
+.mon canvas,.mon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
+.sub{position:absolute;left:6%;right:6%;bottom:6%;text-align:center;font-size:clamp(14px,2.4vw,22px);text-shadow:0 1px 3px #000,0 0 12px #000;font-weight:600}
+.sub b{color:var(--acc);font-weight:600}
+.voc{position:absolute;left:4%;top:5%;max-width:70%;font:italic clamp(13px,2vw,18px)/1.35 "PT Serif",serif;color:#dfe6ea;text-shadow:0 1px 4px #000}
+.tc{position:absolute;right:10px;top:8px;font-size:12px;color:#cfd6db;background:#0009;padding:2px 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap;background:var(--pan)}
+.ctl .t{font-variant-numeric:tabular-nums;color:var(--mut);margin-inline-start:auto;font-size:13px}
+.insp{background:var(--pan);padding:12px 14px;border-inline-start:1px solid var(--ln);display:flex;flex-direction:column;gap:8px}
+.insp h2{font-size:14px;margin:0;color:var(--mut);font-weight:600}
+.insp label{font-size:12px;color:var(--mut)}
+.insp input,.insp textarea{width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;font-size:16px}
+.insp textarea{resize:vertical;min-height:64px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:12px;color:var(--mut)}
+</style>
+<header><h1>Обнуление · монтаж</h1><span id="sum">Весь фильм</span></header>
+<div class="top">
+  <div>
+    <div class="mon" id="mon"><canvas id="cv" width="1280" height="720"></canvas><div class="voc" id="voc"></div><div class="sub" id="sub"></div><div class="tc" id="tc">00:00</div></div>
+    <div class="ctl">
+      <button id="bStart" aria-label="В начало">⏮</button>
+      <button id="bPlay" style="min-width:92px">▶ Пуск</button>
+      <button id="bVoice" class="on">Голос</button>
+      <label class="row note" style="gap:6px"><input type="file" id="fMus" accept="audio/*" hidden><button id="bMus" type="button">Музыка из файла</button></label>
+      <span class="t" id="tt">0:00 / 0:00</span>
+    </div>
+  </div>
+  <div class="insp" id="insp">
+    <h2 id="iH">Кадр</h2>
+    <div class="row"><select id="iBeat" aria-label="Бит"></select><select id="iK" aria-label="Эскиз"></select></div><p class="note" id="iSrc"></p><label for="iTitle">Название</label><input id="iTitle">
+    <label for="iDesc">Что в кадре</label><textarea id="iDesc"></textarea>
+    <label for="iDlg">Реплики — «Имя: текст», по строке</label><textarea id="iDlg"></textarea>
+    <label for="iVo">Закадр</label><textarea id="iVo"></textarea><label for="iP">Промпт для ChatGPT — англ., [HER] [HIM] [KID] подставятся сами</label><textarea id="iP"></textarea><div class="row"><button id="bP">Копировать промпт</button><button id="bGrid">Промпт сетки 3×3</button><button id="bPall">Все промпты</button></div>
+    <div class="row"><label for="iDur">Сек.</label><input id="iDur" type="number" min="1" max="60" step="0.5" style="width:90px">
+      <button id="bDup">Копия</button><button id="bAdd">+ Кадр после</button><button id="bDel">Удалить</button></div>
+    <div class="row"><input type="file" id="fImg" accept="image/*" hidden><button id="bImg">Свой кадр</button><input type="file" id="fGrid" accept="image/*" hidden><button id="bGridIn">Загрузить сетку 3×3</button><button id="bCopy">Скопировать сценарий</button></div>
+    <p class="note" id="msg">Кадры нарисованы кодом как эскиз. Пометка «идея» — моё предложение, остальное ты проговаривал. Тяни клип — меняешь порядок, тяни правый край — длительность.</p>
+  </div>
+</div>
+
+<style>
+.tl{background:var(--pan);overflow-x:auto;position:relative;user-select:none;-webkit-user-select:none}
+.zoom{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--ln);background:var(--pan);flex-wrap:wrap}
+.zoom input{width:140px}
+.lanes{position:relative;min-width:100%}
+.ruler{height:24px;position:relative;border-bottom:1px solid var(--ln);font-size:11px;color:var(--mut);cursor:pointer}
+.ruler i{position:absolute;top:0;height:100%;border-inline-start:1px solid var(--ln);padding-inline-start:3px;font-style:normal}
+.lane{height:58px;position:relative;border-bottom:1px solid var(--ln)}
+.lane.f{height:76px}
+.lab{position:sticky;left:0;z-index:3;display:inline-block;font-size:11px;color:var(--mut);background:var(--pan);padding:2px 8px;border-radius:0 0 6px 0}
+.c{position:absolute;top:4px;bottom:4px;border-radius:6px;overflow:hidden;font-size:12px;line-height:1.25;padding:4px 14px 4px 6px;cursor:grab;touch-action:none;border:1px solid #0006}
+.c.sel{outline:2px solid var(--acc);z-index:2}
+.c.drag{opacity:.75;cursor:grabbing;z-index:5}
+.c .h{position:absolute;right:0;top:0;bottom:0;width:14px;cursor:ew-resize;background:linear-gradient(90deg,transparent,#fff3)}
+.c.img{background:var(--img) center/cover;padding:0}
+.c.img span{position:absolute;left:0;right:14px;bottom:0;padding:2px 6px;background:#000a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c.dlg{background:var(--dlg);color:#1b1307;cursor:pointer}
+.c.vo{background:var(--vo);cursor:pointer}
+.c.mus{background:var(--mus)}
+.lane.bt{height:40px}.c.beat{cursor:default;color:#0e1012;font-weight:600;padding-top:6px}.c.beat.b0{background:#c8d3da}.c.beat.b1{background:#9fb1bd}
+.c.img em{font-style:normal;background:var(--acc);color:#0e1012;border-radius:4px;padding:0 4px}
+.insp select{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:15px;flex:1 1 140px}
+.c p{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);z-index:6;pointer-events:none}
+.ph::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--acc)}
+.ins{position:absolute;top:24px;bottom:0;width:3px;background:#fff;z-index:7;display:none;pointer-events:none}
+</style>
+<div class="zoom"><span class="note">Масштаб</span><input type="range" id="zm" min="12" max="90" value="34" aria-label="Масштаб таймлайна"><button id="bMusAdd">+ Музыкальный блок</button><span class="note">Музыка пока — метки с предложениями, свой трек грузится кнопкой «Музыка из файла».</span></div>
+<div class="tl" id="tl"><div class="lanes" id="lanes"></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='zero-edit-v2';
+
+const BEATS=['','Открывающий образ','Тема заявлена','Завязка','Катализатор','Сомнения','Переход во второй акт','Линия B','Весёлые игры','Середина','Плохие парни наступают','Всё потеряно','Тёмная ночь души','Переход в третий акт','Финал','Финальный образ'];
+const STYLE='Set in present-day Los Angeles and the pine forests of Big Bear in the San Bernardino Mountains. Cinematic film still, 16:9 widescreen, 35mm anamorphic lens, muted desaturated palette, soft cold natural light, subtle film grain, Denis Villeneuve / Blade Runner 2049 mood, realistic, no text, no captions.';
+const BIBLE={HER:'a woman in her late 20s with dark hair in a loose braid, handmade linen and wool off-grid clothes in earthy tones',HIM:'a man about 36 with short dark hair, light stubble and tired eyes, in simple dark clothes',KID:'a two-year-old boy with light messy hair in a hand-knitted sweater'};
+const C=(id,b,k,dur,m,title,desc,dlg,vo,p)=>({id,b,k,dur,m,title,desc,dlg:dlg||'',vo:vo||'',p});
+const START={v:2,clips:[
+C('s1',1,'forest',6,1,'День первый. Лес','Общий план. Сосновый лес на рассвете, туман. Молодая женщина в самодельной льняной одежде и двухлетний малыш идут по мшистой тропе — крошечные фигуры среди огромных стволов.','','Говорят, человек — это его память. Я последний, кто ещё помнит. Поэтому рассказывать буду я.','Extreme wide shot of a foggy pine forest near Big Bear Lake in the San Bernardino Mountains at dawn. [HER] and [KID] walk hand in hand along a mossy path, tiny figures among enormous tree trunks, shafts of pale light through the mist.'),
+C('s2',1,'hands',4,1,'Шнурок','Крупно: её руки завязывают шнурок на крошечном ботинке.','Мама: Петелька — это зайчик. Зайчик бежит вокруг дерева…','','Extreme close-up of the hands of [HER] tying the shoelace of a tiny worn leather boot on [KID], mossy forest floor, shallow depth of field.'),
+C('s3',1,'face',4,1,'Обнуление','Крупно лицо в профиль. Пальцы замирают, взгляд пустеет. Звук леса обрывается.','Мама: …и прячется в…','','Close-up profile of [HER] in the misty forest; she suddenly freezes mid-motion, her eyes going empty and lost, cold rim light.'),
+C('s4',1,'recoil',4,1,'Чужой','Она отшатывается на землю и смотрит на малыша как на незнакомое существо. Он не понимает.','Малыш: Мама?','','Medium wide shot in the foggy forest: [HER] recoils backwards onto the ground, staring at [KID] as if he were a stranger; the boy stands a few steps away, confused.'),
+C('s5',1,'hug',5,1,'Объятие','Малыш плачет и бежит её обнять. Она сидит, руки подняты, не касается его.','Малыш: Мама! Мама!','','[KID] is crying and runs to hug [HER] who sits frozen on the forest floor with her arms raised, not touching him. Fog, cold dawn light.'),
+C('s6',1,'lead',5,1,'Он ведёт её','Со спины: малыш ведёт её за руку по тропе. Она идёт неуверенно, как ребёнок.','','Ей было двадцать восемь. С этой минуты — ноль.','Shot from behind: [KID] leads [HER] by the hand along a forest trail toward the light; she walks unsteadily, like a child learning to walk.'),
+C('s7',1,'road',5,1,'Дорога','Малыш, сообразительный не по возрасту, выводит маму к дороге. Старый пикап тормозит у обочины.','Водитель: Эй! У вас всё нормально? Где ваша машина?','','Edge of a pine forest, the empty two-lane Rim of the World Highway to Big Bear in fog; an old pickup truck pulls over; [HER] and [KID] stand at the roadside, she looks blank.'),
+C('s8',2,'night',6,1,'Он','Ночь, его квартира. Мужчина лет 36 за мониторами. В свободное время он строит свою личность на основе ИИ — эмоциональный ИИ.','Он: Как ты сегодня?\nИИ: Я не знаю, что для меня значит «сегодня».','В тот вечер я учил машину чувствовать. И не смотрел новости.','Night, a dark downtown Los Angeles apartment. [HIM] sits alone at a desk in front of several monitors showing a soft abstract AI interface; cyan screen glow on his face, the downtown Los Angeles skyline through the window.'),
+C('s9',2,'night',5,0,'Тема','ИИ задаёт вопрос, который и есть тема фильма: герой боится привязанности.','ИИ: Ты хочешь научить меня привязываться. А сам ты к кому-нибудь привязан?\nОн: Это не про меня.','','Close-up of [HIM] lit only by monitor light, a faint reflection of a waveform in his eyes; he looks away from the screen.'),
+C('s10',3,'lab',5,1,'Институт','Днём — скучная работа по той же теме в институте памяти. Отчёты, разметка, планёрки.','','Днём я делал то, за что платят. Ночью — то, ради чего живу.','A sterile research institute meeting room in daylight, fluorescent light; [HIM] sits bored among colleagues at a long table with laptops, a whiteboard of diagrams behind them.'),
+C('s11',3,'tv',5,1,'Новости','По телевизору — съёмка с вертолёта: шоссе, разбитые машины.','Ведущая: …за утро — сорок аварий. Водители не могут назвать своё имя.','В первый день мы думали, что это беда отдельных людей.','A TV in a dark room showing aerial news footage of a Los Angeles freeway interchange with scattered crashed cars and emergency lights, a red breaking-news bar.'),
+C('s11a',3,'street',5,1,'За рулём','Первые случаи: человек обнуляется прямо за рулём. Машина медленно уходит в отбойник на фривее.','Водитель: …Что это? Где я?','','Inside a car on a Los Angeles freeway at morning rush hour: the driver suddenly stares at the steering wheel as if he has never seen one; through the windshield the car drifts toward the barrier, brake lights ahead.'),
+C('s11b',3,'street',5,1,'Пробка','На фривее встают полосы. Люди выходят из машин и смотрят на тех, кто сидит неподвижно.','Женщина: Он просто сидит. Он меня не слышит.','','A stalled Los Angeles freeway, drivers out of their cars, a woman knocks on the window of a car where a man sits motionless, looking at his hands; helicopters overhead.'),
+C('s12',3,'street',5,1,'Город. День первый','Людей находят на улицах, собирают, ищут их родственников. Информационная волна только начинается.','Волонтёр: Вы помните своё имя? Хоть что-нибудь?','','Downtown Los Angeles street by day, palm trees, cars stopped at odd angles with doors open; volunteers in vests guide confused people who wander without purpose; overcast light.'),
+C('s12a',3,'hosp',5,1,'Волонтёры','Волонтёры собирают потерянных в спортзалы и церкви. На стенах — листы с фото: «Кто знает этого человека?»','Волонтёр: Сюда! Сначала вода, потом имена.','','A school gym in Los Angeles turned into a shelter: volunteers in orange vests hand out water, cots in rows, a wall of printed photos with handwritten notes asking who knows these people.'),
+C('s12b',3,'hosp',5,1,'Родственники','Родные ищут своих по фотографиям в телефоне. Кто-то узнаёт мужа — а он её нет.','Женщина: Это я, Дэнни. Это я.','','In the shelter, a woman holds up a photo on her phone in front of a man who looks at her politely and without recognition; other families search the rows behind.'),
+C('s13',4,'hosp',5,1,'Неизвестная','Потерянную женщину без документов привозят в больницу при институте, где пытаются восстанавливать память. Её знакомых найти невозможно.','Врач: Ни документов, ни телефона. Никто её не ищет.','','A pale hospital room at the memory institute: [HER] sits on the edge of a bed in a hospital gown over her linen clothes, staring at her own hands; cold window light.'),
+C('s14',4,'glass',5,1,'Это она','Он получает к ней доступ и видит её через стекло. Это его бывшая девушка.','','Я узнал её сразу. Она меня — нет.','Over-the-shoulder shot from behind [HIM] standing at an observation window, looking at [HER] sitting on a hospital bed in the next room; his reflection faint in the glass.'),
+C('s15',4,'face',4,0,'Мы знакомы?','Он входит. Она смотрит на него как на любого другого человека.','Она: Вы смотрите так, будто мы знакомы.','','Close-up of [HER] in the hospital room looking up with calm, empty curiosity; soft window light on her face.'),
+C('s16',5,'hosp',4,1,'Малыш','Он узнаёт: её привёл ребёнок двух-трёх лет. Мальчика разлучили с ней, отправили с другими детьми — и он затерялся в суматохе.','Медсестра: Её привёл ребёнок. Года два. Его увезли с другими детьми, а потом списки перепутались.','','A crowded temporary shelter for lost children, rows of cots, a volunteer holding a clipboard; an empty small knitted sweater on one cot.'),
+C('s17',5,'faceM',5,1,'Мой?','Возможно, это его сын: это были их последние встречи. Она могла скрывать беременность. ДНК не сделать.','','Если ему два — он может быть моим. Спросить некого. Она не помнит, а я не знаю.','Close-up profile of [HIM] in a dim corridor, lost in thought, his jaw tight, cold fluorescent light.'),
+C('s18',5,'leave',5,1,'Она ушла','Воспоминание: она уходит от него — в лес, к людям, которые живут без цивилизации. Он её ненавидел за это.','Она: Я не могу жить в твоём мире.','Она ушла в лес, к своим. Я её за это ненавидел.','Flashback, warm faded colors: [HER] walks away down a country road at dusk with a backpack, without looking back; [HIM] stands in the foreground, out of focus.'),
+C('s19',5,'lab',4,0,'Кто она?','Коллеги спрашивают, знает ли он её. Он не говорит правды.','Коллега: Ты её знаешь?\nОн: Нет.','','[HIM] in the institute corridor with a colleague holding a tablet, he looks away while answering; clinical light.'),
+C('s20',6,'glass',5,1,'Я возьму её','Он берётся за её случай: будет изучать её память для своего ИИ и поможет найти ребёнка.','Он: Отдайте её мне. Я занимаюсь памятью.','','[HIM] signs a form at a nurses station, through the glass behind him [HER] sits on the hospital bed.'),
+C('s21',7,'music',6,1,'Мелодия','Кто-то в коридоре играет на гитаре. Обнулённые замирают и тянутся к звуку. Она узнаёт мелодию, не понимая откуда.','','Всё стёрлось. Кроме музыки. Музыка — это запись эмоций.','Hospital corridor, a young man plays an acoustic guitar; patients in gowns, including [HER], slowly come closer and stand listening, her eyes wet.'),
+C('s22',8,'title',3,1,'День второй','','','',''),
+C('s23',8,'lab',6,1,'Что сохранить','Учёные спорят, что передать «следующему поколению», которым через несколько дней станут они сами.','Учёный: Не надо спасать библиотеки. Нужны знаки: как есть, где вода, не убивай.\nОн: А чувства тоже знаками?','','Emergency meeting at the institute at night: scientists argue around a table, a whiteboard covered in simple pictograms (a spoon, a water drop, a crossed-out fist).'),
+C('s24',8,'teach',6,1,'Уроки','Он боится потерять память и учит её: куда идти, что делать, если ему понадобится помощь.','Он: Если я перестану тебя узнавать — бери эту карту и веди меня. Повтори.\nОна: Я веду тебя.','','Warm lamp light in a small room: [HIM] and [HER] sit at a table, he draws a simple map with symbols on paper, she copies it carefully.'),
+C('s25',8,'night',5,1,'Модель','Его ИИ учится на ней: он записывает, что она чувствует, когда ничего не помнит.','','Я записывал её, как пишут музыку.','Night, [HIM] at his monitors, on screen a waveform labeled only by colors, a webcam image of [HER] asleep in a chair behind him.'),
+C('s26',8,'circle',6,1,'Круги','На улицах обнулённые собираются в круги вокруг музыкантов.','','','Night in downtown Los Angeles, Pershing Square, a bonfire in an oil drum, a ring of people sitting on the ground around a street musician with a guitar, faces lit warm, the city dark behind.'),
+C('s27',8,'street',5,0,'Поиски','Они ищут малыша по спискам приютов. Имени нет — только «мальчик, около двух лет».','Она: Он бежал меня обнять. Это первое, что я помню.','','[HIM] and [HER] stand in front of a wall covered with photos and handwritten notes of lost children at a shelter entrance, daylight.'),
+C('s28',9,'title',3,1,'День четвёртый','','','',''),
+C('s29',9,'tv',6,1,'Все','Понимание: это происходит со всеми, и это закончится. Он ещё помнит — и, похоже, будет последним.','Ведущий: …по оценкам, к концу недели…','На четвёртый день стало ясно: это случится со всеми. А я всё ещё помнил.','A TV news anchor in an almost empty studio, a world map with red zones behind; the room watching is dark.'),
+C('s30',10,'gang',5,1,'Банды','Появляются банды из потерянных людей, которыми кто-то начинает управлять.','','','Dusk on an empty Los Angeles freeway, a group of disoriented people with sticks walks behind a battered bus, one man on the roof directing them.'),
+C('s31',10,'gangLead',6,1,'Дудочник','Лидер управляет толпой музыкой из динамика: обнулённые идут за звуком.','','Тот, кто держал в руках музыку, держал людей.','A truck with a large loudspeaker on its roof drives slowly; a crowd of blank-faced people follows the sound in a long line, dusty orange light.'),
+C('s32',10,'empty',5,0,'Пустеет','Институт пустеет: коллеги обнуляются один за другим.','','','A long empty institute corridor with flickering fluorescent lights, a single lab coat on the floor, a far figure wandering.'),
+C('s33',10,'lab',5,0,'След','Запись в журнале: мальчика забрала женщина из лесного поселения — оттуда, откуда пришла она.','Он: Его забрали в лес. Туда, откуда ты пришла.','','Close-up of a handwritten shelter logbook under a desk lamp, a finger pointing at a line; [HIM] reading.'),
+C('s34',11,'title',3,1,'День шестой','','','',''),
+C('s35',11,'empty',5,0,'Последний коллега','Последний коллега обнуляется посреди фразы — как она в лесу.','Коллега: …если сохранить хотя бы…','','A colleague in a lab coat stops mid-sentence in the empty institute corridor, eyes going blank; [HIM] in the foreground watching.'),
+C('s36',11,'faceM',4,0,'Как её зовут?','Первый звонок: на секунду он забывает её имя.','Он: …Подожди. Как…','','Extreme close-up of [HIM] in cold light, a moment of panic in his eyes.'),
+C('s37',12,'desk',6,1,'Ночь','Он записывает для неё и для себя всё, что нужно знать. И признаётся в том, что чувствовал.','','Я её ненавидел. Потому что она ушла. И потому что была права.','Night, [HIM] alone at a laptop in a dark room, recording a video message, the screen the only light, his face wet.'),
+C('s38',13,'teach',6,0,'Правда','Он говорит ей, что мальчик может быть его сыном, и отдаёт ей карту.','Он: Малыш, которого ты ищешь, может быть моим сыном.\nОна: Тогда мы ищем его вдвоём.','','Dawn light in a small room: [HIM] hands a folded paper map to [HER]; she holds his hand over it.'),
+C('s39',14,'title',3,1,'День седьмой','','','',''),
+C('s40',14,'faceM',5,1,'Он обнуляется','Кульминация: он теряет память. Теперь он — как она в первом кадре.','','','Close-up of [HIM] outdoors at dawn, his eyes going empty, [HER] out of focus in front of him, holding his face.'),
+C('s41',14,'hands',4,0,'Шнурок. Зеркало','Она завязывает ему шнурок — как когда-то малышу.','Она: Петелька — это зайчик…','','Extreme close-up of the hands of [HER] tying the shoelace of a man\'s worn boot on a cracked city sidewalk.'),
+C('s42',14,'walk',6,1,'Она ведёт','Она, обученная им, ведёт его через город по его карте.','Она: Я веду тебя.','','[HER] leads [HIM] by the hand through an abandoned downtown Los Angeles street with stopped cars and palm trees; he walks unsteadily like a child; she holds the paper map.'),
+C('s43',14,'circle',5,0,'Мимо музыки','Они проходят мимо кругов у музыкантов и мимо толпы, которая идёт за динамиком.','','','Wide shot: [HER] and [HIM] pass a crowd sitting around a street musician, a loudspeaker truck far behind in the haze.'),
+C('s44',14,'road',5,1,'Дорога в лес','Она сама не знает пути — но он его передал, и она идёт.','','','The same foggy Rim of the World Highway at the forest edge as before, Los Angeles far below in haze; [HER] leads [HIM] off the asphalt onto a forest trail.'),
+C('s45',14,'forestKid',5,1,'Малыш','Их находит ребёнок — и ведёт дальше.','Малыш: Мама!','','In the foggy pine forest, [KID] stands on the path ahead and waves, then turns and runs deeper into the woods; [HER] and [HIM] small in the background.'),
+C('s46',15,'settle',6,1,'Поселение','Лесное поселение: люди живут в балансе с природой, без зависимости от цивилизации. Солнечные батареи, генератор на реке.','','','A small off-grid settlement in a forest clearing in the woods above Big Bear Lake: timber houses, solar panels, a wooden water wheel on a stream, smoke from chimneys, people working; soft morning sun breaking through fog.'),
+C('s47',15,'lace',5,0,'Последний кадр','Малыш завязывает шнурок мужчине — зеркало первой сцены.','Малыш: Зайчик…','Когда стирается всё, остаётся то, что стереть нельзя.','Close-up: the small hands of [KID] clumsily tying the shoelace on the big worn boot of [HIM] who sits on a log; warm morning light, the settlement out of focus behind.'),
+C('s48',15,'title',4,1,'ОБНУЛЕНИЕ','','','','')
+],music:[
+{id:'m1',start:0,dur:15,label:'Без музыки: лес, птицы, дыхание. Тишина обрывается на кадре 3'},
+{id:'m2',start:22,dur:12,label:'Вариант: Max Richter — On the Nature of Daylight'},
+{id:'m3',start:38,dur:18,label:'Эмбиент-дрон под новости и город (Jóhann Jóhannsson)'},
+{id:'m4',start:96,dur:10,label:'Мелодия героини — одна гитара. Тема фильма, вернётся в финале'},
+{id:'m5',start:150,dur:22,label:'Индастриал, нарастание: банды и динамик'},
+{id:'m6',start:222,dur:30,label:'Тема героини целиком: из гитары в оркестр'}
+]};
+
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.clips)||S.v!==2)S=JSON.parse(JSON.stringify(START));
+let custom={};try{custom=JSON.parse(localStorage.getItem(KEY+'-img'))||{}}catch(e){}
+let sel=S.clips[0].id,t=0,playing=false,pps=34,last=0,curIdx=-1,voice=true,tts=null;
+const audio=new Audio();let hasAudio=false;
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function saveImg(){try{localStorage.setItem(KEY+'-img',JSON.stringify(custom))}catch(e){msg('Кадр подставлен, но браузер не смог его запомнить — после перезагрузки вернётся эскиз.')}}
+const msg=s=>$('msg').textContent=s;
+const total=()=>S.clips.reduce((a,c)=>a+c.dur,0);
+function starts(){let a=0;return S.clips.map(c=>{const s=a;a+=c.dur;return s})}
+const fmt=x=>{x=Math.max(0,x);return Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0')};
+const lines=c=>c.dlg.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.indexOf(':');return i>0&&i<24?{who:l.slice(0,i).trim(),text:l.slice(i+1).trim()}:{who:'',text:l}});
+
+/* ---------- рисованные кадры ---------- */
+function rnd(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function grad(x,y0,y1,stops){const g=x.createLinearGradient(0,y0,0,y1);stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));return g}
+function sky(x,a,b){x.fillStyle=grad(x,0,720,[a,b]);x.fillRect(0,0,1280,720)}
+function fog(x,y,h,a){const g=x.createLinearGradient(0,y-h,0,y+h);g.addColorStop(0,'rgba(220,228,232,0)');g.addColorStop(.5,`rgba(220,228,232,${a})`);g.addColorStop(1,'rgba(220,228,232,0)');x.fillStyle=g;x.fillRect(0,y-h,1280,h*2)}
+function pine(x,cx,base,h,col){x.fillStyle=col;x.fillRect(cx-h*.012,base-h*.25,h*.024,h*.25);x.beginPath();for(let i=0;i<6;i++){const y=base-h*.18-i*h*.14,w=h*(.2-i*.028);x.moveTo(cx-w,y);x.lineTo(cx,y-h*.26);x.lineTo(cx+w,y)}x.fill()}
+function pines(x,n,base,h0,h1,col,seed,x0=0,x1=1280){const r=rnd(seed);for(let i=0;i<n;i++)pine(x,x0+r()*(x1-x0),base+r()*20,h0+r()*(h1-h0),col)}
+function trunk(x,cx,w,col){x.fillStyle=col;x.fillRect(cx-w/2,0,w,720)}
+function ground(x,y,col){x.fillStyle=col;x.fillRect(0,y,1280,720-y)}
+function head(x,cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
+function woman(x,cx,fy,s,pose,col){x.fillStyle=col;x.strokeStyle=col;x.lineCap='round';
+ if(pose==='stand'){head(x,cx,fy-s*1.62,s*.12);x.beginPath();x.moveTo(cx-s*.13,fy-s*1.46);x.lineTo(cx+s*.13,fy-s*1.46);x.lineTo(cx+s*.22,fy-s*.55);x.lineTo(cx-s*.22,fy-s*.55);x.fill();x.lineWidth=s*.08;x.beginPath();x.moveTo(cx-s*.08,fy-s*.6);x.lineTo(cx-s*.1,fy);x.moveTo(cx+s*.08,fy-s*.6);x.lineTo(cx+s*.1,fy);x.stroke();x.lineWidth=s*.05;x.beginPath();x.moveTo(cx+s*.06,fy-s*1.62);x.quadraticCurveTo(cx+s*.16,fy-s*1.4,cx+s*.08,fy-s*1.15);x.stroke()}
+ if(pose==='sit'||pose==='lean'){const l=pose==='lean'?-.35:0;x.save();x.translate(cx,fy);x.rotate(l);head(x,0,-s*1.05,s*.12);x.beginPath();x.moveTo(-s*.14,-s*.9);x.lineTo(s*.14,-s*.9);x.lineTo(s*.24,-s*.05);x.lineTo(-s*.24,-s*.05);x.fill();x.restore();x.fillRect(cx-s*.1,fy-s*.12,s*.6,s*.12)}}
+function kid(x,cx,fy,s,col){x.fillStyle=col;x.strokeStyle=col;x.lineCap='round';head(x,cx,fy-s*.72,s*.11);x.beginPath();x.moveTo(cx-s*.1,fy-s*.6);x.lineTo(cx+s*.1,fy-s*.6);x.lineTo(cx+s*.14,fy-s*.25);x.lineTo(cx-s*.14,fy-s*.25);x.fill();x.lineWidth=s*.07;x.beginPath();x.moveTo(cx-s*.05,fy-s*.27);x.lineTo(cx-s*.06,fy);x.moveTo(cx+s*.05,fy-s*.27);x.lineTo(cx+s*.06,fy);x.stroke()}
+function grain(x,seed){const r=rnd(seed);x.fillStyle='rgba(255,255,255,.035)';for(let i=0;i<2600;i++)x.fillRect(r()*1280,r()*720,1.4,1.4);const v=x.createRadialGradient(640,360,260,640,360,820);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');x.fillStyle=v;x.fillRect(0,0,1280,720)}
+function bars(x){x.fillStyle='#000';x.fillRect(0,0,1280,58);x.fillRect(0,662,1280,58)}
+
+const PAL={'#1e2421':1};
+function room(x,a,b){sky(x,a,b);x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,520,1280,200)}
+function win(x,a,y,w,h,col){x.fillStyle=col;x.fillRect(a,y,w,h);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(a+w/2-3,y,6,h);x.fillRect(a,y+h/2-3,w,6)}
+function city(x,base,col,seed){const r=rnd(seed);x.fillStyle=col;let a=0;while(a<1280){const w=60+r()*120,h=120+r()*300;x.fillRect(a,base-h,w,h);a+=w+r()*12}}
+function palm(x,a,base,h,col){x.strokeStyle=col;x.lineWidth=7;x.beginPath();x.moveTo(a,base);x.quadraticCurveTo(a+10,base-h/2,a+4,base-h);x.stroke();x.lineWidth=5;for(let i=0;i<7;i++){const an=-2.6+i*.55;x.beginPath();x.moveTo(a+4,base-h);x.quadraticCurveTo(a+4+Math.cos(an)*50,base-h+Math.sin(an)*50-20,a+4+Math.cos(an)*90,base-h+Math.sin(an)*60+20);x.stroke()}}
+function car(x,a,y,w,col,rot){x.save();x.translate(a,y);x.rotate(rot||0);x.fillStyle=col;x.fillRect(-w/2,-w*.22,w,w*.3);x.fillRect(-w*.3,-w*.4,w*.55,w*.2);x.fillStyle='#0b0d0e';head(x,-w*.3,w*.08,w*.09);head(x,w*.3,w*.08,w*.09);x.restore()}
+function man(x,cx,fy,s,col){woman(x,cx,fy,s,'stand',col);x.fillStyle=col;x.fillRect(cx-s*.16,fy-s*1.46,s*.32,s*.3)}
+function crowd(x,n,y0,y1,s,col,seed){const r=rnd(seed);for(let i=0;i<n;i++){const y=y0+r()*(y1-y0),k=s*(y/y1);(r()>.5?man:(a,b,c,d)=>woman(x,b,c,d,'stand',col))(x,r()*1280,y,k,col)}}
+function fire(x,a,y,r){const g=x.createRadialGradient(a,y,5,a,y,r);g.addColorStop(0,'rgba(255,190,110,.95)');g.addColorStop(.3,'rgba(240,120,50,.5)');g.addColorStop(1,'rgba(240,120,50,0)');x.fillStyle=g;x.fillRect(a-r,y-r,r*2,r*2)}
+function profile(x,bg1,bg2,rim,male){sky(x,bg1,bg2);fog(x,300,260,.2);x.fillStyle='#141819';x.beginPath();x.moveTo(1280,720);x.lineTo(560,720);x.bezierCurveTo(560,620,600,580,640,560);x.lineTo(610,520);x.bezierCurveTo(600,500,590,480,600,470);x.lineTo(575,440);x.lineTo(605,420);x.bezierCurveTo(590,380,600,340,615,330);x.bezierCurveTo(600,230,690,140,820,140);x.bezierCurveTo(960,140,1040,250,1030,380);x.bezierCurveTo(1060,480,1100,560,1280,600);x.fill();x.strokeStyle=rim;x.lineWidth=4;x.beginPath();x.moveTo(615,330);x.bezierCurveTo(600,230,690,140,820,140);x.stroke();if(!male){x.lineWidth=14;x.strokeStyle='#0d1011';x.beginPath();x.moveTo(1000,300);x.bezierCurveTo(1080,380,1060,500,1120,640);x.stroke()}else{x.fillStyle='rgba(60,70,75,.6)';x.beginPath();x.ellipse(640,540,40,26,.6,0,7);x.fill()}x.strokeStyle='rgba(220,230,235,.5)';x.lineWidth=3;x.beginPath();x.moveTo(668,318);x.lineTo(700,316);x.stroke()}
+function boot(x,big,skin,lace){x.fillStyle='#2f2016';x.beginPath();x.ellipse(640,560,big?330:250,big?120:95,0,0,7);x.fill();x.fillStyle='#4a3324';x.beginPath();x.ellipse(620,520,big?280:210,big?100:80,0,Math.PI,0);x.fill();x.fillStyle='#1b120c';x.fillRect(big?320:400,600,big?640:480,26);x.strokeStyle=lace;x.lineWidth=9;x.beginPath();x.moveTo(560,470);x.bezierCurveTo(620,420,700,420,700,470);x.moveTo(600,470);x.bezierCurveTo(640,380,560,360,520,420);x.moveTo(640,470);x.quadraticCurveTo(700,520,760,500);x.stroke();const k=big?.62:1;x.fillStyle=skin;x.beginPath();x.ellipse(500,410,120*k,58*k,-.5,0,7);x.fill();x.beginPath();x.ellipse(770,400,125*k,58*k,.5,0,7);x.fill()}
+
+const SHOTS={
+forest:x=>{sky(x,'#8d9ea6','#d6dcdc');pines(x,40,430,260,380,'#a9b5b9',3);fog(x,420,120,.8);pines(x,22,520,360,520,'#6f7f84',5);fog(x,520,90,.55);ground(x,560,'#38423c');x.fillStyle='#4e5a50';x.beginPath();x.moveTo(560,720);x.quadraticCurveTo(650,600,640,560);x.lineTo(660,560);x.quadraticCurveTo(700,620,820,720);x.fill();trunk(x,70,90,'#1d2320');trunk(x,1190,120,'#1a1f1c');trunk(x,1050,40,'#2a312d');woman(x,640,600,62,'stand','#1e2421');kid(x,672,600,46,'#1e2421');fog(x,640,70,.25)},
+forestKid:x=>{sky(x,'#9aa9ae','#dfe4e3');pines(x,36,440,280,400,'#a6b2b5',61);fog(x,430,120,.75);ground(x,540,'#3a453d');x.fillStyle='#55625a';x.beginPath();x.moveTo(420,720);x.lineTo(630,540);x.lineTo(670,540);x.lineTo(900,720);x.fill();trunk(x,140,120,'#1b201d');trunk(x,1130,140,'#181d1a');kid(x,650,600,90,'#1b201d');x.strokeStyle='#1b201d';x.lineWidth=7;x.beginPath();x.moveTo(658,545);x.lineTo(690,500);x.stroke();woman(x,560,700,70,'stand','#2a302c');man(x,600,700,72,'#2a302c')},
+hands:x=>{sky(x,'#28332c','#4c5648');for(let i=0;i<14;i++){x.fillStyle=`rgba(180,200,180,${.04+i*.004})`;head(x,90*i,200+(i%3)*90,60)}ground(x,520,'#3c4a35');boot(x,0,'#c9a58a','#e8dcc4')},
+lace:x=>{sky(x,'#8a8f6c','#d8c99a');for(let i=0;i<12;i++){x.fillStyle=`rgba(255,240,200,${.05+i*.006})`;head(x,110*i,180+(i%3)*80,70)}ground(x,540,'#5a5a3c');boot(x,1,'#e0b896','#e8dcc4')},
+face:x=>profile(x,'#9aa6aa','#5d676b','rgba(240,210,170,.7)',0),
+faceM:x=>profile(x,'#2c353c','#11161a','rgba(143,211,230,.6)',1),
+recoil:x=>{sky(x,'#7f8f95','#c9d0d0');pines(x,26,470,300,440,'#8e9ca0',11);fog(x,470,110,.6);ground(x,540,'#3a443d');trunk(x,1120,110,'#1c221f');woman(x,470,620,120,'lean','#1b201d');kid(x,860,620,96,'#1b201d');fog(x,640,60,.18)},
+hug:x=>{sky(x,'#73838a','#bfc7c7');pines(x,24,480,320,460,'#87969a',17);fog(x,470,120,.55);ground(x,540,'#36403a');woman(x,560,640,150,'sit','#181d1a');x.strokeStyle='#181d1a';x.lineWidth=11;x.beginPath();x.moveTo(530,500);x.lineTo(470,410);x.moveTo(600,500);x.lineTo(660,410);x.stroke();x.save();x.translate(690,640);x.rotate(-.25);kid(x,0,0,120,'#181d1a');x.restore();fog(x,640,50,.15)},
+lead:x=>{sky(x,'#8e9ea4','#d3d9d9');ground(x,430,'#3a453d');x.fillStyle='#57635a';x.beginPath();x.moveTo(380,720);x.lineTo(620,430);x.lineTo(660,430);x.lineTo(900,720);x.fill();pines(x,18,440,300,420,'#7d8c8f',23,0,560);pines(x,18,440,300,420,'#7d8c8f',29,720,1280);fog(x,440,130,.75);trunk(x,120,130,'#1a1f1c');trunk(x,1150,150,'#171c19');woman(x,620,660,150,'stand','#1a1f1c');kid(x,720,660,96,'#1a1f1c');x.strokeStyle='#1a1f1c';x.lineWidth=8;x.beginPath();x.moveTo(650,520);x.quadraticCurveTo(690,580,712,595);x.stroke()},
+road:x=>{sky(x,'#9aa8ad','#d9dede');pines(x,16,400,260,360,'#7e8d8f',31,0,420);pines(x,16,400,260,360,'#7e8d8f',37,860,1280);fog(x,400,90,.6);ground(x,400,'#4a5446');x.fillStyle='#3b4043';x.beginPath();x.moveTo(600,400);x.lineTo(680,400);x.lineTo(1280,720);x.lineTo(0,720);x.fill();x.strokeStyle='#cfc9a8';x.lineWidth=5;x.setLineDash([26,30]);x.beginPath();x.moveTo(640,400);x.lineTo(640,720);x.stroke();x.setLineDash([]);x.fillStyle='#22282a';x.fillRect(720,470,230,90);x.fillRect(760,430,110,50);x.fillStyle='#cfd8dc';x.fillRect(772,440,86,32);x.fillStyle='#0d1011';head(x,770,565,26);head(x,915,565,26);x.fillStyle='rgba(255,235,190,.8)';head(x,725,515,10);woman(x,420,600,110,'stand','#1b201d');kid(x,470,600,76,'#1b201d')},
+night:x=>{sky(x,'#070b12','#121a26');x.fillStyle='#0c1420';x.fillRect(80,80,520,380);city(x,460,'#060a10',41);const r=rnd(41);for(let i=0;i<160;i++){x.fillStyle=`rgba(255,${190+r()*50|0},140,${.2+r()*.6})`;x.fillRect(100+r()*480,180+r()*270,4,6)}x.fillStyle='#05080d';x.fillRect(80,250,520,4);x.fillRect(338,80,4,380);x.fillStyle='#0a0f15';x.fillRect(0,540,1280,180);[[640,250,240,150],[900,230,260,170],[1170,260,180,140]].forEach(([a,b,w,h],i)=>{const g=x.createRadialGradient(a+w/2,b+h/2,10,a+w/2,b+h/2,w);g.addColorStop(0,'rgba(143,211,230,.35)');g.addColorStop(1,'rgba(143,211,230,0)');x.fillStyle=g;x.fillRect(a-80,b-60,w+160,h+160);x.fillStyle='#0e2a33';x.fillRect(a,b,w,h);x.strokeStyle='#8fd3e6';x.lineWidth=2;x.beginPath();for(let k=0;k<=w;k+=6)x.lineTo(a+k,b+h/2+Math.sin(k/14+i)*h*.22*Math.sin(k/w*3.14));x.stroke()});x.fillStyle='#03060a';head(x,900,470,52);x.beginPath();x.moveTo(800,720);x.bezierCurveTo(800,560,830,530,900,525);x.bezierCurveTo(970,530,1000,560,1000,720);x.fill();x.strokeStyle='rgba(143,211,230,.5)';x.lineWidth=3;x.beginPath();x.arc(900,470,52,3.6,5.6);x.stroke()},
+desk:x=>{sky(x,'#05070a','#0b0f14');const g=x.createRadialGradient(640,430,20,640,430,520);g.addColorStop(0,'rgba(200,220,230,.32)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,1280,720);x.fillStyle='#1a1f24';x.fillRect(0,560,1280,160);x.fillStyle='#cfe3ea';x.beginPath();x.moveTo(520,560);x.lineTo(760,560);x.lineTo(740,420);x.lineTo(540,420);x.fill();x.fillStyle='#03050a';head(x,640,300,60);x.beginPath();x.moveTo(520,560);x.bezierCurveTo(520,400,560,370,640,365);x.bezierCurveTo(720,370,760,400,760,560);x.fill()},
+tv:x=>{sky(x,'#06080b','#0b0e12');x.fillStyle='#000';x.fillRect(230,90,820,470);x.save();x.beginPath();x.rect(250,108,780,434);x.clip();x.fillStyle='#55605f';x.fillRect(250,108,780,434);x.fillStyle='#454d4c';x.save();x.translate(640,325);x.rotate(-.5);x.fillRect(-700,-70,1400,140);x.strokeStyle='#d8d3b0';x.setLineDash([20,24]);x.lineWidth=3;x.beginPath();x.moveTo(-700,0);x.lineTo(700,0);x.stroke();x.setLineDash([]);const r=rnd(53);for(let i=0;i<9;i++){x.save();x.translate(-320+i*80+r()*30,(r()-.5)*100);x.rotate((r()-.5)*1.6);x.fillStyle=['#7a2e2a','#c9c9c4','#28313a','#8a8a3a'][i%4];x.fillRect(-22,-11,44,22);x.restore()}x.restore();x.fillStyle='rgba(255,60,60,.6)';head(x,560,300,8);x.fillStyle='rgba(80,120,255,.6)';head(x,580,300,8);x.fillStyle='#b3262b';x.fillRect(250,470,780,46);x.fillStyle='#fff';x.font='600 22px Manrope,sans-serif';x.fillText('СРОЧНО · Лос-Анджелес',272,500);x.restore();const g=x.createRadialGradient(640,330,100,640,330,700);g.addColorStop(0,'rgba(120,140,150,.18)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,1280,720);x.fillStyle='#030405';x.beginPath();x.moveTo(0,720);x.lineTo(0,620);x.quadraticCurveTo(300,590,640,610);x.quadraticCurveTo(1000,590,1280,620);x.lineTo(1280,720);x.fill()},
+street:(x,c)=>{const r=rnd(c.id.length*13+7);sky(x,'#b7b2a6','#e3ddcf');city(x,470,'#8c8a84',c.id.length);fog(x,450,80,.4);ground(x,470,'#6d6b66');x.fillStyle='#5a5955';x.beginPath();x.moveTo(560,470);x.lineTo(720,470);x.lineTo(1280,720);x.lineTo(0,720);x.fill();palm(x,120,470,220,'#2b2c2a');palm(x,1160,470,260,'#2b2c2a');for(let i=0;i<5;i++)car(x,200+i*220+r()*60,540+r()*90,140,['#3b3f44','#7a2e2a','#c9c9c4','#28313a','#5d5a3a'][i],(r()-.5)*.6);crowd(x,9,520,680,110,'#24262a',c.id.length*3)},
+hosp:x=>{room(x,'#c9d6d6','#9fb0b2');win(x,780,90,360,300,'#e8f0f0');x.fillStyle='#e9eeee';x.fillRect(180,430,620,120);x.fillStyle='#bcc8c9';x.fillRect(180,410,160,40);x.fillStyle='#55605f';x.fillRect(170,550,20,120);x.fillRect(790,550,20,120);x.strokeStyle='#55605f';x.lineWidth=5;x.beginPath();x.moveTo(900,700);x.lineTo(900,300);x.lineTo(950,300);x.stroke();x.fillStyle='rgba(200,230,240,.8)';x.fillRect(930,305,40,60);woman(x,560,560,150,'sit','#2a2f33')},
+glass:x=>{SHOTS.hosp(x);x.fillStyle='rgba(150,180,190,.18)';x.fillRect(0,0,1280,720);x.fillStyle='#0c0f11';x.fillRect(0,0,1280,40);x.fillRect(0,680,1280,40);x.fillRect(0,0,50,720);x.fillRect(1230,0,50,720);x.fillStyle='#07090b';head(x,1010,330,95);x.beginPath();x.moveTo(820,720);x.bezierCurveTo(820,470,880,430,1010,425);x.bezierCurveTo(1140,430,1200,470,1200,720);x.fill()},
+lab:(x,c)=>{room(x,'#aeb8bb','#d3dadb');x.fillStyle='#eef2f2';x.fillRect(320,90,640,250);x.strokeStyle='#3b4a55';x.lineWidth=5;[[420,170],[560,170],[700,170],[840,170]].forEach(([a,b],i)=>{x.beginPath();if(i===0){x.arc(a,b+40,34,0,7);x.moveTo(a+50,b+10);x.lineTo(a+50,b+75)}else if(i===1){x.moveTo(a,b+10);x.quadraticCurveTo(a-30,b+60,a,b+75);x.quadraticCurveTo(a+30,b+60,a,b+10)}else if(i===2){x.moveTo(a-30,b+10);x.lineTo(a+30,b+75);x.moveTo(a+30,b+10);x.lineTo(a-30,b+75)}else{x.arc(a,b+40,34,0,7);x.moveTo(a-24,b+16);x.lineTo(a+24,b+64)}x.stroke()});x.fillStyle='#5f6b70';x.fillRect(200,500,880,40);[300,450,620,790,960].forEach((a,i)=>{x.fillStyle='#1f2427';head(x,a,420,30);x.beginPath();x.moveTo(a-46,520);x.lineTo(a-34,450);x.lineTo(a+34,450);x.lineTo(a+46,520);x.fill()})},
+music:x=>{room(x,'#b8c4c4','#8c9a9c');x.fillStyle='#d9e2e2';x.beginPath();x.moveTo(500,140);x.lineTo(780,140);x.lineTo(1280,720);x.lineTo(0,720);x.fill();for(let i=0;i<6;i++){x.fillStyle='rgba(255,255,255,.7)';x.fillRect(540+i*0,150+i*70,200,10)}man(x,640,400,120,'#2c3236');x.fillStyle='#6b4a2e';x.beginPath();x.ellipse(652,330,34,24,.5,0,7);x.fill();x.fillRect(620,300,60,6);crowd(x,6,560,700,140,'#3a4044',9)},
+teach:x=>{room(x,'#4a3a2a','#2a2018');const g=x.createRadialGradient(640,260,10,640,260,600);g.addColorStop(0,'rgba(255,210,140,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,1280,720);x.fillStyle='#f1e6cf';x.beginPath();x.moveTo(640,160);x.lineTo(600,240);x.lineTo(680,240);x.fill();x.fillStyle='#5c4128';x.fillRect(240,480,800,40);x.fillStyle='#efe6d2';x.fillRect(520,462,240,22);x.strokeStyle='#7a5a3a';x.lineWidth=3;x.beginPath();x.moveTo(540,472);x.lineTo(600,468);x.lineTo(640,476);x.lineTo(740,466);x.stroke();x.fillStyle='#170f09';head(x,370,330,46);x.beginPath();x.moveTo(300,480);x.lineTo(320,380);x.lineTo(420,380);x.lineTo(440,480);x.fill();head(x,910,340,42);x.beginPath();x.moveTo(840,480);x.lineTo(860,390);x.lineTo(960,390);x.lineTo(980,480);x.fill();x.lineWidth=12;x.strokeStyle='#170f09';x.beginPath();x.moveTo(940,330);x.quadraticCurveTo(990,380,960,440);x.stroke()},
+circle:x=>{sky(x,'#07090d','#141820');city(x,420,'#0b0e14',71);const r=rnd(71);for(let i=0;i<80;i++){x.fillStyle=`rgba(255,220,160,${.1+r()*.3})`;x.fillRect(r()*1280,150+r()*260,3,5)}ground(x,420,'#121418');fire(x,640,520,320);x.fillStyle='#3a2a1c';x.fillRect(618,500,44,50);for(let i=0;i<12;i++){const an=i/12*6.28,a=640+Math.cos(an)*360,b=560+Math.sin(an)*120;x.fillStyle='#050608';head(x,a,b-70,20);x.fillRect(a-24,b-52,48,56)}x.fillStyle='#050608';head(x,760,450,24);x.fillRect(734,470,52,70);x.fillStyle='#2a1a10';x.beginPath();x.ellipse(770,510,30,20,.6,0,7);x.fill()},
+gang:x=>{sky(x,'#8a5a3e','#d2a274');x.fillStyle='rgba(60,40,30,.5)';city(x,470,'rgba(70,45,35,.55)',81);ground(x,470,'#4a3a2e');x.fillStyle='#3a2f28';x.beginPath();x.moveTo(500,470);x.lineTo(780,470);x.lineTo(1280,720);x.lineTo(0,720);x.fill();x.fillStyle='#1a1512';x.fillRect(700,330,380,190);x.fillRect(700,300,380,40);x.fillStyle='#3a2f28';for(let i=0;i<5;i++)x.fillRect(720+i*72,350,54,50);head(x,760,540,30);head(x,1020,540,30);man(x,880,300,70,'#120e0c');crowd(x,10,560,700,130,'#140f0c',83)},
+gangLead:x=>{SHOTS.gang(x);x.fillStyle='#120e0c';x.fillRect(820,190,120,60);x.beginPath();x.moveTo(820,190);x.lineTo(780,160);x.lineTo(780,280);x.lineTo(820,250);x.fill();x.strokeStyle='rgba(255,220,170,.35)';x.lineWidth=3;for(let i=1;i<5;i++){x.beginPath();x.arc(780,220,i*40,2.4,3.9);x.stroke()}},
+empty:x=>{sky(x,'#c6cfd0','#8d989b');x.fillStyle='#7a8588';x.beginPath();x.moveTo(0,720);x.lineTo(560,420);x.lineTo(720,420);x.lineTo(1280,720);x.fill();x.fillStyle='#a8b3b5';x.beginPath();x.moveTo(0,0);x.lineTo(560,300);x.lineTo(560,420);x.lineTo(0,720);x.fill();x.beginPath();x.moveTo(1280,0);x.lineTo(720,300);x.lineTo(720,420);x.lineTo(1280,720);x.fill();x.fillStyle='#dfe8e9';x.fillRect(560,300,160,120);for(let i=0;i<5;i++){x.fillStyle='rgba(255,255,255,.85)';const k=1-i*.18;x.fillRect(640-200*k,40+i*55,400*k,10*k)}man(x,640,420,70,'#2a3134');x.fillStyle='#eef2f2';x.beginPath();x.ellipse(500,640,90,24,.2,0,7);x.fill()},
+walk:x=>{sky(x,'#c2b8a6','#e6dfd0');city(x,430,'#9a958b',91);fog(x,420,90,.5);ground(x,430,'#77736b');x.fillStyle='#625f58';x.beginPath();x.moveTo(560,430);x.lineTo(720,430);x.lineTo(1100,720);x.lineTo(180,720);x.fill();palm(x,160,430,240,'#3a3a36');palm(x,1120,430,260,'#3a3a36');car(x,280,560,170,'#5a5f64',.3);car(x,1000,600,190,'#7a2e2a',-.2);woman(x,600,680,150,'stand','#1f2124');man(x,700,690,158,'#1f2124');x.strokeStyle='#1f2124';x.lineWidth=9;x.beginPath();x.moveTo(625,540);x.lineTo(675,545);x.stroke()},
+leave:x=>{sky(x,'#c9a27e','#e7c9a2');x.fillStyle='rgba(255,230,190,.5)';head(x,640,380,60);ground(x,430,'#6e5a46');x.fillStyle='#5a4a3b';x.beginPath();x.moveTo(610,430);x.lineTo(670,430);x.lineTo(1000,720);x.lineTo(280,720);x.fill();pines(x,12,440,160,240,'#7c6a58',95,0,500);pines(x,12,440,160,240,'#7c6a58',97,780,1280);woman(x,645,500,60,'stand','#2a2018');x.fillStyle='rgba(30,24,18,.75)';head(x,200,480,110);x.fillRect(80,560,240,200)},
+settle:x=>{sky(x,'#d9d2b8','#f1ead2');x.fillStyle='rgba(255,240,200,.6)';head(x,900,200,90);pines(x,30,420,260,380,'#8b9480',101);fog(x,420,110,.55);ground(x,440,'#5f6a48');x.fillStyle='#6f7d5a';x.fillRect(0,600,1280,120);[[220,470],[460,450],[760,480]].forEach(([a,b])=>{x.fillStyle='#4a3524';x.fillRect(a,b,170,110);x.fillStyle='#2e2016';x.beginPath();x.moveTo(a-20,b);x.lineTo(a+85,b-70);x.lineTo(a+190,b);x.fill();x.fillStyle='#24323a';x.save();x.translate(a+60,b-30);x.rotate(-.55);x.fillRect(0,0,80,40);x.restore()});x.fillStyle='rgba(220,220,220,.4)';head(x,300,380,30);head(x,320,340,24);x.fillStyle='#6b8a9a';x.fillRect(980,560,300,40);x.strokeStyle='#3a2a1c';x.lineWidth=8;x.beginPath();x.arc(1050,540,70,0,7);for(let i=0;i<8;i++){x.moveTo(1050,540);x.lineTo(1050+Math.cos(i*.785)*70,540+Math.sin(i*.785)*70)}x.stroke();man(x,600,640,90,'#2a2a20');woman(x,660,640,86,'stand','#2a2a20');kid(x,710,640,56,'#2a2a20')},
+title:(x,c)=>{sky(x,'#000','#050607');x.fillStyle='#e6e9ec';x.textAlign='center';x.font=(c.title.length>12?'600 56px':'600 72px')+' Manrope,sans-serif';x.fillText(c.title,640,380);x.textAlign='start'},
+blank:(x,c)=>{sky(x,'#20262b','#2d353b');x.fillStyle='#8b939b';x.font='600 30px Manrope,sans-serif';x.fillText('Кадр: '+(c.title||''),90,330);x.font='22px Manrope,sans-serif';wrap(x,c.desc||'Опиши кадр справа',90,380,1100,32)}
+};
+const KEYS=Object.keys(SHOTS);
+
+function wrap(x,s,a,b,w,lh){let line='';for(const word of s.split(' ')){const tt=line+word+' ';if(x.measureText(tt).width>w&&line){x.fillText(line,a,b);line=word+' ';b+=lh}else line=tt}x.fillText(line,a,b)}
+
+const cache={};
+function frame(c){const k=c.id+'|'+c.k+'|'+(c.k==='blank'||c.k==='title'?c.title+c.desc:'');if(cache[k])return cache[k];const cv=document.createElement('canvas');cv.width=1280;cv.height=720;const x=cv.getContext('2d');(SHOTS[c.k]||SHOTS.blank)(x,c);if(c.k!=='title')grain(x,c.id.length*7+c.dur);bars(x);cache[k]={cv,thumb:(()=>{const s=document.createElement('canvas');s.width=320;s.height=180;s.getContext('2d').drawImage(cv,0,0,320,180);return s.toDataURL('image/jpeg',.7)})()};return cache[k]}
+const thumb=c=>custom[c.id]||frame(c).thumb;
+
+/* ---------- монитор ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');const imgs={};
+function show(){const st=starts(),tot=total();let i=st.findIndex((s,k)=>t>=s&&t<s+S.clips[k].dur);if(i<0)i=S.clips.length-1;const c=S.clips[i];if(!c)return;const p=Math.min(1,(t-st[i])/c.dur);
+ cx.save();cx.clearRect(0,0,1280,720);const z=1+.06*p;cx.translate(640,360);cx.scale(z,z);cx.translate(-640,-360);
+ if(custom[c.id]){let im=imgs[c.id];if(!im||im.src!==custom[c.id]){im=imgs[c.id]=new Image();im.onload=show;im.src=custom[c.id]}if(im.complete){const r=Math.max(1280/im.width,720/im.height);cx.drawImage(im,640-im.width*r/2,360-im.height*r/2,im.width*r,im.height*r)}}
+ else cx.drawImage(frame(c).cv,0,0);cx.restore();
+ const L=lines(c);const li=L.length?Math.min(L.length-1,Math.floor(p*L.length)):-1;
+ $('sub').innerHTML=li>=0?(L[li].who?'<b>'+esc(L[li].who)+':</b> ':'')+esc(L[li].text):'';
+ $('voc').textContent=c.vo?'— '+c.vo:'';
+ $('tc').textContent=BEATS[c.b||0]+' · кадр '+(i+1)+' · '+fmt(t);$('tt').textContent=fmt(t)+' / '+fmt(tot);
+ if(playing&&i!==curIdx){curIdx=i;speak(c)}
+ const ph=document.querySelector('.ph');if(ph)ph.style.left=(t*pps)+'px'}
+
+/* ---------- голос ---------- */
+const VOICES={'':'rounded','Он':'glassy','ИИ':'airy','Мама':'buttery','Малыш':'airy','Водитель':'glassy','Ведущая':'buttery'};
+function speak(c){if(!voice)return;const arr=[];if(c.vo)arr.push({text:c.vo,voice:'rounded',language:'ru'});lines(c).forEach(l=>arr.push({text:l.text,voice:VOICES[l.who]||'buttery',language:'ru'}));if(!arr.length)return;
+ if(tts){tts.speak(arr).catch(()=>{})}else if(window.speechSynthesis){try{speechSynthesis.cancel();arr.forEach(a=>{const u=new SpeechSynthesisUtterance(a.text);u.lang='ru-RU';speechSynthesis.speak(u)})}catch(e){}}}
+function hush(){try{tts?tts.stop():speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- плей ---------- */
+function loop(ts){if(!playing)return;const dt=(ts-last)/1000;last=ts;t+=dt;if(t>=total()){t=total();stop();}show();if(playing)requestAnimationFrame(loop)}
+function play(){if(t>=total()-.05)t=0;playing=true;curIdx=-1;last=performance.now();$('bPlay').textContent='❚❚ Пауза';if(hasAudio){try{audio.currentTime=t;audio.play().catch(()=>{})}catch(e){}}requestAnimationFrame(loop)}
+function stop(){playing=false;$('bPlay').textContent='▶ Пуск';hush();if(hasAudio)audio.pause()}
+$('bPlay').onclick=()=>playing?stop():play();
+$('bStart').onclick=()=>{stop();t=0;show()};
+$('bVoice').onclick=e=>{voice=!voice;e.target.classList.toggle('on',voice);if(!voice)hush()};
+$('bMus').onclick=()=>$('fMus').click();
+$('fMus').onchange=e=>{const f=e.target.files[0];if(!f)return;audio.src=URL.createObjectURL(f);hasAudio=true;msg('Трек «'+f.name+'» подложен под весь фильм с начала.')};
+
+/* ---------- таймлайн ---------- */
+function render(){const st=starts(),tot=total(),W=Math.max(tot*pps+200,$('tl').clientWidth);
+ let h='<div class="ruler" id="ru" style="width:'+W+'px">';for(let s=0;s<=tot+5;s+=5)h+='<i style="left:'+s*pps+'px">'+fmt(s)+'</i>';h+='</div>';
+ {let bh='<div class="lane bt"><span class="lab">Биты · Спасите котика</span>';let j=0;while(j<S.clips.length){const b=S.clips[j].b||0;let e=j,d=0;while(e<S.clips.length&&(S.clips[e].b||0)===b){d+=S.clips[e].dur;e++}bh+='<div class="c beat b'+(b%2)+'" data-k="beat" data-id="'+S.clips[j].id+'" style="left:'+st[j]*pps+'px;width:'+d*pps+'px"><p>'+b+'. '+esc(BEATS[b]||'Без бита')+'</p></div>';j=e}h+=bh+'</div>'}
+ h+='<div class="lane f"><span class="lab">Кадры</span>'+S.clips.map((c,i)=>'<div class="c img'+(c.id===sel?' sel':'')+'" data-k="img" data-id="'+c.id+'" style="left:'+st[i]*pps+'px;width:'+c.dur*pps+'px;background-image:url('+thumb(c)+')"><span>'+(c.m?'':'<em>идея</em> ')+(i+1)+'. '+esc(c.title)+'</span><div class="h"></div></div>').join('')+'</div>';
+ h+='<div class="lane"><span class="lab">Реплики</span>'+S.clips.map((c,i)=>c.dlg.trim()?'<div class="c dlg'+(c.id===sel?' sel':'')+'" data-k="txt" data-id="'+c.id+'" style="left:'+st[i]*pps+'px;width:'+c.dur*pps+'px"><p>'+esc(c.dlg)+'</p></div>':'').join('')+'</div>';
+ h+='<div class="lane"><span class="lab">Закадр</span>'+S.clips.map((c,i)=>c.vo.trim()?'<div class="c vo'+(c.id===sel?' sel':'')+'" data-k="txt" data-id="'+c.id+'" style="left:'+st[i]*pps+'px;width:'+c.dur*pps+'px"><p>'+esc(c.vo)+'</p></div>':'').join('')+'</div>';
+ h+='<div class="lane"><span class="lab">Музыка</span>'+S.music.map(m=>'<div class="c mus" data-k="mus" data-id="'+m.id+'" style="left:'+m.start*pps+'px;width:'+m.dur*pps+'px"><p>'+esc(m.label)+'</p><div class="h"></div></div>').join('')+'</div>';
+ h+='<div class="ph"></div><div class="ins" id="ins"></div>';
+ const L=$('lanes');L.style.width=W+'px';L.innerHTML=h;show()}
+
+function inspect(){const c=S.clips.find(c=>c.id===sel);if(!c)return;const i=S.clips.indexOf(c);$('iH').textContent='Кадр '+(i+1)+' из '+S.clips.length;$('iTitle').value=c.title;$('iDesc').value=c.desc;$('iDlg').value=c.dlg;$('iVo').value=c.vo;$('iDur').value=c.dur;$('sum').textContent='Весь фильм — '+S.clips.length+' кадров, '+fmt(total());$('iBeat').value=c.b||0;$('iK').value=c.k;$('iP').value=c.p||'';$('iSrc').textContent=c.m?'Это ты проговаривал в разговоре с GPT.':'Моё предложение — в разговоре этого не было. Правь или удаляй.'}
+function edit(f,v){const c=S.clips.find(c=>c.id===sel);if(!c)return;c[f]=f==='dur'?Math.max(1,Math.min(60,+v||1)):v;save();render();if(f==='dur')inspect()}
+['Title','Desc','Dlg','Vo'].forEach(n=>$('i'+n).addEventListener('input',e=>edit(n.toLowerCase(),e.target.value)));
+$('iDur').addEventListener('change',e=>edit('dur',e.target.value));
+$('iP').addEventListener('input',e=>edit('p',e.target.value));$('iBeat').addEventListener('change',e=>edit('b',+e.target.value));$('iK').addEventListener('change',e=>edit('k',e.target.value));
+$('iBeat').innerHTML=BEATS.map((b,i)=>'<option value="'+i+'">'+(i?i+'. '+b:'Без бита')+'</option>').join('');$('iK').innerHTML=KEYS.map(k=>'<option>'+k+'</option>').join('');
+const full=c=>(STYLE+' '+(c.p||c.desc)).replace(/\[(HER|HIM|KID)\]/g,(_,k)=>BIBLE[k]);
+const cp=(txt,ok)=>navigator.clipboard.writeText(txt).then(()=>msg(ok),()=>msg('Браузер не дал скопировать.'));
+$('bP').onclick=()=>{const c=S.clips.find(c=>c.id===sel);cp(full(c),'Промпт кадра скопирован — вставляй в ChatGPT.')};
+$('bPall').onclick=()=>cp(S.clips.filter(c=>c.k!=='title').map(c=>'#'+(S.clips.indexOf(c)+1)+' '+c.title+'\n'+full(c)).join('\n\n'),'Все промпты скопированы.');
+const nineFrom=()=>{const i=S.clips.findIndex(c=>c.id===sel);return S.clips.slice(i).filter(c=>c.k!=='title').slice(0,9)};
+$('bGrid').onclick=()=>{const nine=nineFrom();cp('Create ONE image: a 3x3 grid storyboard contact sheet of nine separate 16:9 cinematic film stills in 3 rows and 3 columns, read left to right, top to bottom, separated by thin black borders, no text or numbers. Keep the same characters consistent in every panel. Characters: HER = '+BIBLE.HER+'. HIM = '+BIBLE.HIM+'. KID = '+BIBLE.KID+'. '+STYLE+'\n\n'+nine.map((c,k)=>'Panel '+(k+1)+': '+(c.p||c.desc).replace(/\[(HER|HIM|KID)\]/g,'$1')).join('\n'),'Промпт сетки 3×3 на '+nine.length+' кадров от выбранного скопирован.')};
+$('bGridIn').onclick=()=>$('fGrid').click();
+$('fGrid').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const nine=nineFrom();const w=im.width/3,h=im.height/3;nine.forEach((c,k)=>{const s=document.createElement('canvas');s.width=Math.min(1280,w);s.height=s.width*h/w;s.getContext('2d').drawImage(im,(k%3)*w,Math.floor(k/3)*h,w,h,0,0,s.width,s.height);custom[c.id]=s.toDataURL('image/jpeg',.82)});saveImg();render();show();msg('Сетка разрезана на '+nine.length+' кадров.')};im.src=URL.createObjectURL(f)};
+
+
+let drag=null;
+$('lanes').addEventListener('pointerdown',e=>{const ru=e.target.closest('#ru');if(ru){const r=$('lanes').getBoundingClientRect();t=Math.max(0,Math.min(total(),(e.clientX-r.left)/pps));if(playing){curIdx=-1;if(hasAudio)audio.currentTime=t}show();return}
+ const el=e.target.closest('.c');if(!el)return;const k=el.dataset.k,id=el.dataset.id;
+ if(k!=='mus'){sel=id;document.querySelectorAll('.c.sel').forEach(x=>x.classList.remove('sel'));document.querySelectorAll('[data-id="'+id+'"]').forEach(x=>x.classList.add('sel'));inspect();const st=starts(),i=S.clips.findIndex(c=>c.id===id);if(!playing){t=st[i]+.01;show()}}
+ if(k==='txt'||k==='beat')return;
+ const trim=e.target.classList.contains('h');el.setPointerCapture(e.pointerId);
+ const item=k==='mus'?S.music.find(m=>m.id===id):S.clips.find(c=>c.id===id);
+ drag={el,k,item,trim,x0:e.clientX,left0:parseFloat(el.style.left),w0:parseFloat(el.style.width),dur0:item.dur,start0:item.start,moved:false};el.classList.add('drag')});
+$('lanes').addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x0;if(Math.abs(dx)>3)drag.moved=true;
+ if(drag.trim){const d=Math.max(1,Math.round((drag.dur0+dx/pps)*2)/2);drag.el.style.width=d*pps+'px';drag.nd=d;return}
+ if(drag.k==='mus'){const s=Math.max(0,Math.round((drag.start0+dx/pps)*2)/2);drag.el.style.left=s*pps+'px';drag.ns=s;return}
+ drag.el.style.left=(drag.left0+dx)+'px';const mid=drag.left0+dx+drag.w0/2,st=starts();let idx=S.clips.length;for(let i=0;i<S.clips.length;i++){if(mid<st[i]*pps+S.clips[i].dur*pps/2){idx=i;break}}drag.ni=idx;const ins=$('ins');ins.style.display='block';ins.style.left=((idx<S.clips.length?st[idx]:total())*pps-1)+'px'});
+function endDrag(){if(!drag)return;const d=drag;drag=null;d.el.classList.remove('drag');
+ if(d.trim&&d.nd){d.item.dur=d.nd}else if(d.k==='mus'&&d.ns!=null){d.item.start=d.ns}else if(d.k==='img'&&d.moved&&d.ni!=null){const from=S.clips.indexOf(d.item);S.clips.splice(from,1);S.clips.splice(d.ni>from?d.ni-1:d.ni,0,d.item)}
+ save();render();inspect()}
+$('lanes').addEventListener('pointerup',endDrag);$('lanes').addEventListener('pointercancel',endDrag);
+$('lanes').addEventListener('dblclick',e=>{const el=e.target.closest('.c.mus');if(!el)return;const m=S.music.find(m=>m.id===el.dataset.id);const p=el.querySelector('p');p.contentEditable='true';p.focus();p.onblur=()=>{p.contentEditable='false';m.label=p.textContent.trim()||'Музыка';save();render()}});
+
+$('zm').oninput=e=>{pps=+e.target.value;render()};
+$('bMusAdd').onclick=()=>{S.music.push({id:'m'+Date.now(),start:Math.round(t),dur:8,label:'Новый трек — двойной тап, чтобы подписать'});save();render()};
+const newClip=o=>Object.assign({id:'c'+Date.now()+Math.floor(Math.random()*999),k:'blank',m:1,p:'',b:(S.clips.find(c=>c.id===sel)||{}).b||0,dur:4,title:'Новый кадр',desc:'',dlg:'',vo:''},o);
+$('bAdd').onclick=()=>{const i=S.clips.findIndex(c=>c.id===sel);const c=newClip({});S.clips.splice(i+1,0,c);sel=c.id;save();render();inspect()};
+$('bDup').onclick=()=>{const i=S.clips.findIndex(c=>c.id===sel);const o=S.clips[i];const c=newClip(Object.assign({},o,{id:undefined}));c.id='c'+Date.now();if(custom[o.id]){custom[c.id]=custom[o.id];saveImg()}S.clips.splice(i+1,0,c);sel=c.id;save();render();inspect()};
+let armed=false;$('bDel').onclick=e=>{if(S.clips.length<2)return;if(!armed){armed=true;e.target.textContent='Точно удалить?';setTimeout(()=>{armed=false;e.target.textContent='Удалить'},2500);return}armed=false;e.target.textContent='Удалить';const i=S.clips.findIndex(c=>c.id===sel);S.clips.splice(i,1);sel=S.clips[Math.max(0,i-1)].id;save();render();inspect()};
+$('bImg').onclick=()=>$('fImg').click();
+$('fImg').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=document.createElement('canvas'),r=Math.min(1,1280/im.width);s.width=im.width*r;s.height=im.height*r;s.getContext('2d').drawImage(im,0,0,s.width,s.height);custom[sel]=s.toDataURL('image/jpeg',.82);saveImg();render();msg('Кадр заменён твоей картинкой.')};im.src=URL.createObjectURL(f)};
+$('bCopy').onclick=()=>{const txt=S.clips.map((c,i)=>'КАДР '+(i+1)+'. '+c.title.toUpperCase()+' ('+c.dur+' сек)\n'+c.desc+(c.dlg?'\n'+c.dlg:'')+(c.vo?'\nЗАКАДР: '+c.vo:'')).join('\n\n');navigator.clipboard.writeText(txt).then(()=>msg('Сценарий скопирован.'),()=>msg('Браузер не дал скопировать.'))};
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,[contenteditable=true]'))return;if(e.code==='Space'){e.preventDefault();playing?stop():play()}});
+
+addEventListener('resize',render);
+render();inspect();
+window.claude?.use?.('tts').then(x=>{tts=x}).catch(()=>{});
+}
+</script>
+</body>
+</html>
